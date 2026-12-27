@@ -1,0 +1,53 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "horizonkv"
+version = "0.2.1"
+description = "O(1)-VRAM and O(1)-Host-RAM attention with O(T) NVMe Direct-I/O L4 virtual attention for frozen Transformers, MoEs, and MLAs via tomography-compiled tiered KV and fused Metal int8 FlashDecoding."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.10"
+dependencies = [
+    "mlx>=0.24.0; sys_platform == 'darwin' and platform_machine == 'arm64'",
+    "mlx-lm>=0.24.0; sys_platform == 'darwin' and platform_machine == 'arm64'",
+    "numpy>=1.26.0",
+    "transformers>=4.45.0",
+    "datasets>=2.18.0",
+    "huggingface-hub>=0.24.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+]
+cuda = [
+    "torch>=2.2.0",
+]
+legacy-torch = [
+    "torch>=2.2.0",
+]
+# Windows / pure-CPU laptops (the horizonkv_windows_nanbeige port):
+#   py -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+#   py -m pip install -e ".[windows]"
+windows = [
+    "torch>=2.2.0",
+    "transformers>=4.45.0",
+    "numpy>=1.26.0",
+]
+
+[project.scripts]
+hkv = "horizonkv.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["horizonkv*", "palimpsest*"]
+exclude = ["tests*", "scripts*", "reports*", "runs*", "data*"]
+
+[tool.setuptools.package-data]
+"horizonkv.sitehook" = ["*.py"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

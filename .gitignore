@@ -1,0 +1,42 @@
+# Python & packaging
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
+.eggs/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Local data, training runs, and NVMe L4 scratch files
+runs/
+data/
+*.blk
+*.box
+*.kv
+*.idx
+*.pt
+*.npz
+*.safetensors
+*.log
+
+# OS & editor junk
+.DS_Store
+._*
+*.swp
+*.swo
+.vscode/
+.idea/
+
+# Environment & secrets
+.env
+.env.*
+*.pem
+*.key
