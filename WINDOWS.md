@@ -63,6 +63,14 @@ hf download Nanbeige/Nanbeige4.3-3B --local-dir D:\models\nanbeige4.3-3b
 
 A local directory always works: pass `D:\models\nanbeige4.3-3b` as the model path.
 
+## 3b. GGUF / llama.cpp / abliterated weights — what works with this port
+
+This port runs models through PyTorch + `transformers` and hooks the Python attention modules, so it needs **HF-format weights (safetensors)**.
+
+- **GGUF files: not supported here.** GGUF is llama.cpp's format; llama.cpp is a separate C++ runtime with its own internal KV cache that HorizonKV cannot hook into. (An official `Nanbeige/Nanbeige4.3-3B-GGUF` exists for Ollama / LM Studio / llama.cpp — great for short contexts, but its KV cache still needs tens of GB once you push 512K tokens even with quantized KV. Long context on 16 GB is exactly what this port's NVMe L4 tier is for.)
+- **Abliterated (uncensored) models: fully supported.** Abliteration only edits weights — the architecture and attention modules are unchanged — so any Llama-family HF-format build works (e.g. `huihui-ai/Llama-3.2-3B-Instruct-abliterated`, Qwen2.5-3B abliterated builds). Just pass its path to `hkv run` / `hkv chat`.
+- **GGUF-only model?** Convert once with transformers (`AutoModelForCausalLM.from_pretrained(repo, gguf_file=...)`), which dequantizes to bf16 — no RAM saving versus the HF build, and it only covers standard Llama-family architectures (not Nanbeige's loop schedule). Prefer the safetensors build when one exists.
+
 ## 4. Run
 
 **One-shot generation (exact mode — attention over every cold block):**
@@ -102,6 +110,7 @@ Rule of thumb on 16 GB: keep weights + hot ring + working set under ~13 GB and p
 ## 6. Performance tuning (speed)
 
 1. **Threads** — the backend defaults `torch.set_num_threads` to physical cores (half the logical count) and sets `set_flush_denormal(True)`. Override with `--threads N` or `HKV_TORCH_THREADS`. On hybrid CPUs (P/E cores), try `--threads <P-core count>`.
+   - *Hybrid P/E-core laptops (12th–14th-gen Intel U/P/H, e.g. the i5-1334U: 2 P + 8 E cores, 12 threads):* decode is memory-bandwidth-bound (thread count barely moves it), but prefill is compute-bound — try `--threads 2` (P-cores only), the default, and `--threads 12`, and keep the best prefill. These chips have AVX2 + AVX-VNNI but no AVX-512, so `--dtype bfloat16` is the right default. Set Windows power mode to **Best performance** and give `--nvme-dir` a Defender exclusion (see Troubleshooting).
 2. **dtype** — `bfloat16` weights are fastest on Zen 4/5, Intel 12th-gen+; on older AVX2-only CPUs try `--dtype float32` (2x RAM, sometimes faster without native bf16).
 3. **Hot ring** — bigger = fewer L4 reads. 2048–8192 is the sweet spot on 16 GB.
 4. **Pruned vs exact** — pruned (default) is dramatically faster beyond ~16K context; `--exact` for evaluation or short contexts.
@@ -111,6 +120,7 @@ Rule of thumb on 16 GB: keep weights + hot ring + working set under ~13 GB and p
 
 ```powershell
 py scripts\bench_torch_gqa.py --context 2048 8192 16384 --hot-window 2048 --exact
+py scripts\bench_torch_gqa.py --context 8192 32768 --hot-window 2048 --prune   # long-context default mode
 ```
 
 ## 7. Troubleshooting
